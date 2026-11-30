@@ -25,7 +25,6 @@
       "name": "clicks-dev",
       "location": "[parameters('location')]",
       "properties": {
-        "appLogsConfiguration": { "destination": "none" },
         "workloadProfiles": [
           { "name": "Consumption", "workloadProfileType": "Consumption" }
         ]
