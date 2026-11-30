@@ -18,6 +18,13 @@ Status: proposed. Provisioning requires explicit approval.
 | Windows | MAUI Blazor Hybrid app built and smoke-tested on Windows. Distribute signed Chocolatey package, considering MSIX if needed. |
 | Data | PostgreSQL Flexible Server with allow-listed vector extension, private Blob derivatives, dedicated Azure Files read-only source scopes, and Service Bus. |
 
+
+## Azure dev deployment increment
+
+The initial Clicks API CI/CD uses GitHub Actions, Azure CLI and ARM JSON templates. See [Azure dev deployment](../../deploy/azure/README.md) for OIDC bootstrap, image promotion by digest and rollback. The broader environment, workload and release gates below still apply to subsequent increments.
+
+## Platform and release plan
+
 Terraform module plan covers resource groups, ACA jobs and environment, ACR, PostgreSQL, Service Bus, storage, Key Vault, identities and role assignments, Azure Monitor, and Static Web Apps. Use isolated development/production state, managed access, reviewed per-environment plans and GitHub Actions OIDC federation with deployment gates. Bootstrap federation and state storage under a separate approval. Validate the Static Web Apps publishing path separately. The documented identity-token deployment flow includes a deployment token, so prove a nonpersistent supported credential path or request approval for a narrowly scoped, rotated SWA deployment-token exception before enabling publishing. CI uses Linux and Windows runners, real pgvector integration, static analysis, dependency scans, image and Terraform scans, and pinned actions. OCI builds run on CI or approved registries. Use SDK publish to OCI archive where appropriate. Model and decoder native dependencies may justify multi-stage Dockerfiles in CI. Developers can run app processes and a configured PostgreSQL server without an OCI runtime.
 
 Plan expand/contract migrations as independent gated jobs with a dedicated database role. Deploy backwards-compatible API/worker revisions using immutable image digests. Ensure queue schema support across version overlap. Roll back API traffic and job templates together when contract changes affect both. Preserve previous model manifests for validated rollback. Verify rollback restores both data plane and RLS before completing a deployment. Smoke tests use only synthetic fixtures and verify API readiness, sign-in, source scan, embedding search, image preview and denied cross-user access. A successful health probe is insufficient on its own.

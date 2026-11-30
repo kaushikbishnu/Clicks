@@ -4,6 +4,8 @@ Clicks is a proposed private photograph search application. A Blazor WebAssembly
 
 **Status** — Architecture approved on 30 November 2026. The first implementation increment adds a .NET 10 solution and the API health contract. See [developer setup](docs/developer-setup.md) to run it. The local search vertical slice follows dependency qualification.
 
+See [Azure dev deployment](deploy/azure/README.md) for CI/CD, ARM bootstrap and rollback.
+
 ## Scope
 
 The MVP covers local development folders and dedicated Azure Files shares, incremental indexing, thumbnails, text-to-image search, authenticated previews and per-user isolation. Authenticated original retrieval and structured metadata filters are designed for a later release. The initial format baseline is JPEG and PNG. HEIC is subject to a decoder qualification gate. The Azure design uses two images for the API and worker, with scheduled discovery and reconciliation and event-driven indexing.
