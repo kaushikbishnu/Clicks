@@ -1,0 +1,666 @@
+{
+  "$schema": "https://calm.finos.org/release/1.2/meta/calm.json",
+  "metadata": {
+    "name": "Clicks",
+    "scope": "Proposed MVP Azure runtime and external dependencies"
+  },
+  "nodes": [
+    {
+      "unique-id": "photo-owner",
+      "node-type": "actor",
+      "name": "Photo library owner",
+      "description": "Searches an authorised personal library and manages sources."
+    },
+    {
+      "unique-id": "web-client",
+      "node-type": "webclient",
+      "name": "Blazor WebAssembly",
+      "description": "Browser thin client with shared Razor and API contracts."
+    },
+    {
+      "unique-id": "windows-client",
+      "node-type": "service",
+      "name": "Windows MAUI Blazor Hybrid",
+      "description": "Windows thin client with shared Razor and platform authentication."
+    },
+    {
+      "unique-id": "static-web-app",
+      "node-type": "service",
+      "name": "Azure Static Web Apps",
+      "description": "Serves the static WASM assets for the web client.",
+      "interfaces": [
+        {
+          "unique-id": "static-https"
+        }
+      ]
+    },
+    {
+      "unique-id": "identity",
+      "node-type": "system",
+      "name": "Microsoft Entra identity",
+      "description": "Public-client authorization code with PKCE and API audience.",
+      "interfaces": [
+        {
+          "unique-id": "oidc"
+        }
+      ]
+    },
+    {
+      "unique-id": "container-apps",
+      "node-type": "system",
+      "name": "Azure Container Apps environment",
+      "description": "Linux consumption workload environment."
+    },
+    {
+      "unique-id": "search-api",
+      "node-type": "service",
+      "name": "Search API",
+      "description": "photos-api image. Authenticated API, CLIP text encoder, search and authorised thumbnail and preview streaming.",
+      "interfaces": [
+        {
+          "unique-id": "rest-v1"
+        }
+      ]
+    },
+    {
+      "unique-id": "discovery-job",
+      "node-type": "service",
+      "name": "Discovery job",
+      "description": "Scheduled photos-worker mode. Enumerates active sources, confirms absence before tombstoning, commits checkpoints and publishes outbox events."
+    },
+    {
+      "unique-id": "indexing-job",
+      "node-type": "service",
+      "name": "Indexing job",
+      "description": "Event-driven photos-worker mode. Validates, hashes and decodes images, generates derivatives and CLIP image vectors, and commits fenced index updates."
+    },
+    {
+      "unique-id": "reconciliation-job",
+      "node-type": "service",
+      "name": "Reconciliation job",
+      "description": "Scheduled photos-worker mode. Republishes stranded work, repairs job state and cleans orphaned derivatives."
+    },
+    {
+      "unique-id": "original-files",
+      "node-type": "system",
+      "name": "Authorised Azure Files share",
+      "description": "Dedicated read-only classic Azure Files share. Originals remain in place.",
+      "interfaces": [
+        {
+          "unique-id": "file-rest"
+        }
+      ]
+    },
+    {
+      "unique-id": "pgvector-store",
+      "node-type": "database",
+      "name": "PostgreSQL Flexible Server with pgvector",
+      "description": "Stores strict-owner source, job, metadata and vector state. RLS enforces row ownership.",
+      "interfaces": [
+        {
+          "unique-id": "postgres-tls"
+        }
+      ]
+    },
+    {
+      "unique-id": "service-bus",
+      "node-type": "service",
+      "name": "Azure Service Bus",
+      "description": "Asynchronous delivery, Peek-Lock, redelivery and dead-letter queue.",
+      "interfaces": [
+        {
+          "unique-id": "index-queue"
+        }
+      ]
+    },
+    {
+      "unique-id": "derivative-storage",
+      "node-type": "data-asset",
+      "name": "Private Blob Storage",
+      "description": "Owner-scoped thumbnails and optional previews with controlled access and lifecycle.",
+      "interfaces": [
+        {
+          "unique-id": "blob-rest"
+        }
+      ]
+    },
+    {
+      "unique-id": "registry",
+      "node-type": "service",
+      "name": "Azure Container Registry",
+      "description": "Distributes the photos-api and photos-worker images.",
+      "interfaces": [
+        {
+          "unique-id": "oci-registry"
+        }
+      ]
+    },
+    {
+      "unique-id": "key-vault",
+      "node-type": "service",
+      "name": "Azure Key Vault",
+      "description": "Stores any necessary secrets with least-privilege access from the workload identities.",
+      "interfaces": [
+        {
+          "unique-id": "secrets-rest"
+        }
+      ]
+    },
+    {
+      "unique-id": "monitor",
+      "node-type": "system",
+      "name": "Azure Monitor",
+      "description": "Receives redacted OpenTelemetry and workload diagnostics.",
+      "interfaces": [
+        {
+          "unique-id": "telemetry-ingest"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "owner-uses-clients",
+      "description": "Owner uses either thin client.",
+      "relationship-type": {
+        "interacts": {
+          "actor": "photo-owner",
+          "nodes": [
+            "web-client",
+            "windows-client"
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "backend-deployed-in-aca",
+      "description": "Four workloads use two backend images in a shared environment.",
+      "relationship-type": {
+        "deployed-in": {
+          "container": "container-apps",
+          "nodes": [
+            "search-api",
+            "discovery-job",
+            "indexing-job",
+            "reconciliation-job"
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "web-load-assets",
+      "description": "Browser loads the Blazor WASM application.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "web-client"
+          },
+          "destination": {
+            "node": "static-web-app",
+            "interfaces": [
+              "static-https"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    },
+    {
+      "unique-id": "web-user-auth",
+      "description": "Browser acquires a scoped access token using PKCE.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "web-client"
+          },
+          "destination": {
+            "node": "identity",
+            "interfaces": [
+              "oidc"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    },
+    {
+      "unique-id": "windows-user-auth",
+      "description": "Desktop acquires a scoped access token using PKCE.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "windows-client"
+          },
+          "destination": {
+            "node": "identity",
+            "interfaces": [
+              "oidc"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    },
+    {
+      "unique-id": "web-api",
+      "description": "Browser uses the versioned API with a bearer token.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "web-client"
+          },
+          "destination": {
+            "node": "search-api",
+            "interfaces": [
+              "rest-v1"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    },
+    {
+      "unique-id": "windows-api",
+      "description": "Windows uses the versioned API with a bearer token.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "windows-client"
+          },
+          "destination": {
+            "node": "search-api",
+            "interfaces": [
+              "rest-v1"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    },
+    {
+      "unique-id": "api-data",
+      "description": "Scope queries and updates under the verified user and tenant.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "search-api"
+          },
+          "destination": {
+            "node": "pgvector-store",
+            "interfaces": [
+              "postgres-tls"
+            ]
+          }
+        }
+      },
+      "protocol": "TLS"
+    },
+    {
+      "unique-id": "api-derivative",
+      "description": "Read private derivatives after checking access.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "search-api"
+          },
+          "destination": {
+            "node": "derivative-storage",
+            "interfaces": [
+              "blob-rest"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    },
+    {
+      "unique-id": "discovery-source",
+      "description": "Enumerate and compare source asset versions.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "discovery-job"
+          },
+          "destination": {
+            "node": "original-files",
+            "interfaces": [
+              "file-rest"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    },
+    {
+      "unique-id": "discovery-data",
+      "description": "Commit a checkpoint, asset generations and transactional outbox.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "discovery-job"
+          },
+          "destination": {
+            "node": "pgvector-store",
+            "interfaces": [
+              "postgres-tls"
+            ]
+          }
+        }
+      },
+      "protocol": "TLS"
+    },
+    {
+      "unique-id": "discovery-queue",
+      "description": "Publish opaque work IDs.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "discovery-job"
+          },
+          "destination": {
+            "node": "service-bus",
+            "interfaces": [
+              "index-queue"
+            ]
+          }
+        }
+      },
+      "protocol": "AMQP"
+    },
+    {
+      "unique-id": "indexing-queue",
+      "description": "Receive, renew and settle messages under Peek-Lock.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "indexing-job"
+          },
+          "destination": {
+            "node": "service-bus",
+            "interfaces": [
+              "index-queue"
+            ]
+          }
+        }
+      },
+      "protocol": "AMQP"
+    },
+    {
+      "unique-id": "indexing-data",
+      "description": "Claim work and commit scoped fenced index changes.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "indexing-job"
+          },
+          "destination": {
+            "node": "pgvector-store",
+            "interfaces": [
+              "postgres-tls"
+            ]
+          }
+        }
+      },
+      "protocol": "TLS"
+    },
+    {
+      "unique-id": "indexing-source",
+      "description": "Read source bytes and check version.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "indexing-job"
+          },
+          "destination": {
+            "node": "original-files",
+            "interfaces": [
+              "file-rest"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    },
+    {
+      "unique-id": "indexing-derivative",
+      "description": "Stage versioned deterministic derivatives.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "indexing-job"
+          },
+          "destination": {
+            "node": "derivative-storage",
+            "interfaces": [
+              "blob-rest"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    },
+    {
+      "unique-id": "reconcile-data",
+      "description": "Lease repair work, inspect references and advance terminal states.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "reconciliation-job"
+          },
+          "destination": {
+            "node": "pgvector-store",
+            "interfaces": [
+              "postgres-tls"
+            ]
+          }
+        }
+      },
+      "protocol": "TLS"
+    },
+    {
+      "unique-id": "reconcile-queue",
+      "description": "Republish stranded outbox work.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "reconciliation-job"
+          },
+          "destination": {
+            "node": "service-bus",
+            "interfaces": [
+              "index-queue"
+            ]
+          }
+        }
+      },
+      "protocol": "AMQP"
+    },
+    {
+      "unique-id": "reconcile-derivative",
+      "description": "Clean aged orphan derivatives under lease and reference checks.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "reconciliation-job"
+          },
+          "destination": {
+            "node": "derivative-storage",
+            "interfaces": [
+              "blob-rest"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    },
+    {
+      "unique-id": "aca-registry",
+      "description": "Pull approved OCI artefacts for the API and worker jobs.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "container-apps"
+          },
+          "destination": {
+            "node": "registry",
+            "interfaces": [
+              "oci-registry"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    },
+    {
+      "unique-id": "aca-vault",
+      "description": "Workload identities obtain only assigned secrets where applicable.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "container-apps"
+          },
+          "destination": {
+            "node": "key-vault",
+            "interfaces": [
+              "secrets-rest"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    },
+    {
+      "unique-id": "aca-monitor",
+      "description": "Export redacted logs, metrics and traces.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "container-apps"
+          },
+          "destination": {
+            "node": "monitor",
+            "interfaces": [
+              "telemetry-ingest"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    }
+  ],
+  "flows": [
+    {
+      "unique-id": "search-web",
+      "name": "Search and view a thumbnail",
+      "description": "A browser client searches an authorised image library with CLIP.",
+      "requirement-url": "../specs/functional/functional-requirements.md",
+      "transitions": [
+        {
+          "relationship-unique-id": "web-user-auth",
+          "sequence-number": 1,
+          "description": "Obtain a scoped token using PKCE."
+        },
+        {
+          "relationship-unique-id": "web-api",
+          "sequence-number": 2,
+          "description": "Submit the natural-language query."
+        },
+        {
+          "relationship-unique-id": "api-data",
+          "sequence-number": 3,
+          "description": "Perform a scoped exact cosine search against the active model and the owner visibility revision."
+        },
+        {
+          "relationship-unique-id": "web-api",
+          "sequence-number": 4,
+          "description": "Return scoped results and page information.",
+          "direction": "destination-to-source"
+        },
+        {
+          "relationship-unique-id": "web-api",
+          "sequence-number": 5,
+          "description": "Request a thumbnail or preview."
+        },
+        {
+          "relationship-unique-id": "api-data",
+          "sequence-number": 6,
+          "description": "Check ownership and source access for the requested image."
+        },
+        {
+          "relationship-unique-id": "api-derivative",
+          "sequence-number": 7,
+          "description": "Read the private derivative."
+        },
+        {
+          "relationship-unique-id": "web-api",
+          "sequence-number": 8,
+          "description": "Stream the authenticated media response.",
+          "direction": "destination-to-source"
+        }
+      ]
+    },
+    {
+      "unique-id": "index-image",
+      "name": "Index an observed image version",
+      "description": "Discovery dispatches fenced and resumable indexing work.",
+      "requirement-url": "../specs/functional/functional-requirements.md",
+      "transitions": [
+        {
+          "relationship-unique-id": "discovery-source",
+          "sequence-number": 1,
+          "description": "Enumerate a bounded source page."
+        },
+        {
+          "relationship-unique-id": "discovery-data",
+          "sequence-number": 2,
+          "description": "Commit observation, checkpoint and outbox."
+        },
+        {
+          "relationship-unique-id": "discovery-queue",
+          "sequence-number": 3,
+          "description": "Publish durable work identifier."
+        },
+        {
+          "relationship-unique-id": "indexing-queue",
+          "sequence-number": 4,
+          "description": "Deliver message under Peek-Lock.",
+          "direction": "destination-to-source"
+        },
+        {
+          "relationship-unique-id": "indexing-data",
+          "sequence-number": 5,
+          "description": "Lease the authoritative work record and bind its scope and unique claim token."
+        },
+        {
+          "relationship-unique-id": "indexing-source",
+          "sequence-number": 6,
+          "description": "Read versioned bytes outside the database transaction."
+        },
+        {
+          "relationship-unique-id": "indexing-derivative",
+          "sequence-number": 7,
+          "description": "Stage thumbnail after validation, hashing and decoding."
+        },
+        {
+          "relationship-unique-id": "indexing-data",
+          "sequence-number": 8,
+          "description": "Commit image, location and matching versioned embedding with the active claim and source generation."
+        },
+        {
+          "relationship-unique-id": "indexing-queue",
+          "sequence-number": 9,
+          "description": "Complete message after commit."
+        }
+      ]
+    }
+  ],
+  "adrs": [
+    "decisions/0001-thin-clients-and-two-images.md",
+    "decisions/0002-durable-ingestion.md",
+    "decisions/0003-ownership-and-image-access.md",
+    "decisions/0004-versioned-embeddings-and-retrieval.md",
+    "decisions/0005-provider-boundaries.md",
+    "decisions/0006-azure-cost-and-delivery.md",
+    "decisions/0007-image-validation-and-derivatives.md"
+  ]
+}
