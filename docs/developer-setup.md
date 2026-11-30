@@ -28,3 +28,20 @@ Open [liveness](http://127.0.0.1:5080/health/live) to check that the process res
 ## Release toolchain
 
 Build and test on Linux and Windows GitHub Actions runners. Use OCI export or a hosted build to produce Linux image digests without Docker Desktop. Validate the base image against ONNX and any media decoder native libraries. Scan packages and images, publish signed or attestable artifacts, and review Terraform plans before an approved apply. Stage migrations as backward-compatible expand/contract steps with a distinct migration role. Switch traffic back to a compatible revision on failure and verify queued message compatibility. Test clean install, upgrade, uninstall and launch before publishing the Chocolatey package. Consider MSIX separately.
+
+## PostgreSQL search schema smoke test
+
+From the repository root, point at a fresh disposable PostgreSQL cluster with
+the pgvector extension files installed. Use the cluster administrator for the
+smoke test. It applies the migration, creates runtime roles, and exercises the
+same parameterised search SQL that the API integration will use.
+
+```sh
+psql -X --dbname "$CLICKS_QUALIFICATION_DATABASE" -f tests/Postgres/search_index.sql
+```
+
+Use a fresh cluster each time because the migration creates cluster-level runtime
+roles. Production migration credentials and runtime logins are separate. The
+API runtime group has read access and the worker runtime group can write
+scoped index rows. The caller must resolve verified request identity and set the
+internal owner scope transaction-locally before querying.
