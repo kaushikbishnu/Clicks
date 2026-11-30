@@ -51,7 +51,7 @@
       ],
       "properties": {
         "issuer": "https://token.actions.githubusercontent.com",
-        "subject": "repo:kaushikbishnu/Clicks:environment:azure-dev",
+        "subject": "repo:kaushikbishnu@51786496/Clicks@1478241504:environment:azure-dev",
         "audiences": ["api://AzureADTokenExchange"]
       }
     }
