@@ -15,3 +15,5 @@ Checked 30 November 2026. The starting workspace had no Git checkout, remote, so
 | Copilot and packaging | [Custom agents](https://docs.github.com/en/copilot/reference/custom-agents-configuration), [Copilot customization](https://docs.github.com/en/copilot/reference/customization-cheat-sheet), [VS Code subagents](https://code.visualstudio.com/docs/agents/run/subagents), [Chocolatey package creation](https://docs.chocolatey.org/docs/CreatePackages/) | Repository agents and reusable prompts use documented locations. Delegation depends on the Copilot host. Windows install/upgrade, signing and package behavior remain release checks. |
 
 Documentation establishes availability or intended use. It does not qualify a specific SDK/package/native model tuple or an Azure deployment.
+
+See [local search dependency qualification](local-search-qualification.md) for the first PostgreSQL and CLIP CPU evidence.
