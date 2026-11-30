@@ -38,3 +38,16 @@ The vision graph accepts float32 RGB NCHW input and returns 512 values per image
 | Blue square on a white background | Blue square | 0.3358 | 0.0802 |
 
 The paired CPU sessions loaded in 1.09 seconds in this run. The smoke check uses synthetic shapes and the Python runtime. Production qualification still needs upstream reference parity, .NET ONNX Runtime validation, measured memory and cold start in the target container, model provenance and licence review, and search quality measured on a licensed photo set.
+
+## Local photo ingestion and search
+
+For a small read-only sample, use the same Python environment and verified model artifacts above. Use a disposable PostgreSQL database with the `vector` extension already enabled. The tool scans up to eight JPEG or PNG files by default, generates numbered thumbnails in a new local directory, and checks that a second ingestion pass adds no duplicate rows. Queries return the top three thumbnail names and cosine scores. The index exists only for the database session.
+
+```sh
+export CLICKS_QUALIFICATION_DATABASE='host=127.0.0.1 port=5432 dbname=clicks_test user=clicks_test'
+/tmp/clicks-qualification-venv/bin/python tools/qualification/photo_search.py \
+  "$model_dir" /path/to/sample-images /path/to/new-thumbnails \
+  --query "a dog on a beach"
+```
+
+Use a trusted sample directory and keep any private originals and generated thumbnails outside Git. The test exercises the local inference and persistence path independently of the .NET HTTP API.

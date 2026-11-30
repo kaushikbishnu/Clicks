@@ -79,6 +79,28 @@ def load_session(path):
     return ort.InferenceSession(str(path), sess_options=options, providers=["CPUExecutionProvider"])
 
 
+
+def load_tokenizer(path):
+    tokenizer = Tokenizer.from_file(str(path))
+    tokenizer.no_padding()
+    tokenizer.no_truncation()
+    if (
+        tokenizer.token_to_id("<|startoftext|>"),
+        tokenizer.token_to_id("<|endoftext|>"),
+    ) != (49406, 49407):
+        raise ValueError("Unexpected CLIP special tokens")
+    return tokenizer
+
+
+def embed_text(query, tokenizer, session):
+    ids = tokenizer.encode(query).ids
+    if not (2 <= len(ids) <= 77 and ids[0] == 49406 and ids[-1] == 49407):
+        raise ValueError("Invalid CLIP token sequence")
+    return unit_vectors(
+        session.run(["text_embeds"], {"input_ids": np.asarray([ids], dtype=np.int64)})[0], 1
+    )[0]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model_directory", type=Path)
@@ -87,13 +109,7 @@ def main():
     verify_artifacts(directory)
 
     config = json.loads((directory / "preprocessor_config.json").read_text())
-    tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
-    tokenizer.no_padding()
-    tokenizer.no_truncation()
-    start_token = tokenizer.token_to_id("<|startoftext|>")
-    end_token = tokenizer.token_to_id("<|endoftext|>")
-    if (start_token, end_token) != (49406, 49407):
-        raise ValueError("Unexpected CLIP special tokens")
+    tokenizer = load_tokenizer(directory / "tokenizer.json")
 
     fixtures = make_fixtures()
     started = time.perf_counter()
@@ -107,12 +123,7 @@ def main():
     )
     matches = 0
     for index, (label, _) in enumerate(fixtures):
-        ids = tokenizer.encode(f"a picture of a {label} on a white background").ids
-        if not (2 <= len(ids) <= 77 and ids[0] == start_token and ids[-1] == end_token):
-            raise ValueError(f"Invalid token sequence for {label}")
-        query = unit_vectors(
-            text.run(["text_embeds"], {"input_ids": np.asarray([ids], dtype=np.int64)})[0], 1
-        )[0]
+        query = embed_text(f"a picture of a {label} on a white background", tokenizer, text)
         scores = image_vectors @ query
         best = int(np.argmax(scores))
         matches += best == index
